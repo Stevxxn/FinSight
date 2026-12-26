@@ -1,0 +1,7 @@
+@FinSight.Api_HostAddress = https://localhost:7082
+
+### API Health Check
+GET {{FinSight.Api_HostAddress}}/health
+
+### OpenAPI Documentation
+GET {{FinSight.Api_HostAddress}}/openapi/v1.json
