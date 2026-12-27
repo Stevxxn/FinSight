@@ -1,0 +1,274 @@
+
+# Authentication and Authorization Architecture
+
+## Overview
+
+FinSight v0.3.0 introduces authentication, authorization,
+user identity management, and secure session management.
+
+The implementation follows Clean Architecture principles
+and uses ASP.NET Core Identity as the foundation for
+user management.
+
+## Authentication Methods
+
+- Email and password authentication.
+- Google authentication through OpenID Connect.
+- Internal FinSight access and refresh tokens.
+
+Google credentials must be validated using established
+authentication libraries.
+
+External identities must be identified by their provider
+and stable provider-specific subject identifier.
+
+Existing accounts must not be automatically linked
+based solely on matching email addresses.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Client[Client Application]
+    Google[Google Identity Provider]
+    API[ASP.NET Core API]
+    APP[Application Services]
+    Identity[ASP.NET Core Identity]
+    Tokens[Token Service]
+    DB[(PostgreSQL)]
+
+    Client --> API
+    Client --> Google
+    API --> Google
+    API --> APP
+    APP --> Identity
+    APP --> Tokens
+    Identity --> DB
+    Tokens --> DB
+```
+
+## Password Policy
+
+- Minimum length: 15 characters.
+- Maximum length: 128 characters.
+- Passphrases are supported.
+- Spaces and Unicode characters are permitted.
+- No mandatory character composition rules.
+- Common passwords must be rejected.
+- Password hashing is delegated to ASP.NET Core Identity.
+- Plaintext passwords must never be persisted or logged.
+
+## Account Protection
+
+- Five failed login attempts before temporary lockout.
+- Temporary lockout duration of 15 minutes.
+- Authentication endpoint rate limiting.
+- Generic authentication failure responses.
+- Email verification infrastructure prepared for future use.
+- Mandatory email verification before production deployment.
+
+## Authorization
+
+FinSight defines two initial application roles:
+
+- User
+- Admin
+
+Public registration always assigns the User role.
+
+Administrative privileges must never be assigned
+through public registration requests.
+
+Administrators may manage user accounts and revoke sessions,
+but must not receive unrestricted access to private
+financial information.
+
+Administrative account provisioning must use a controlled
+process without hardcoded credentials.
+
+## Access Tokens
+
+- Format: JSON Web Token (JWT).
+- Signing algorithm: HS256.
+- Minimum signing key size: 256 bits.
+- Lifetime: 15 minutes.
+- Clock skew: 30 seconds.
+
+Token validation must include:
+
+- Signature.
+- Issuer.
+- Audience.
+- Expiration.
+- Expected signing algorithm.
+- Required identity and session claims.
+
+Sensitive financial information must not be included
+in access token claims.
+
+## Refresh Tokens
+
+- Cryptographically secure random values.
+- Lifetime: seven days.
+- SHA-256 hashes persisted in PostgreSQL.
+- Plaintext refresh tokens must never be stored.
+- Single-use token rotation.
+- Reuse detection.
+- Individual and global session revocation.
+- Atomic token consumption and replacement.
+
+Consumed token records must be retained for an appropriate
+period to support reuse detection.
+
+## Session Management
+
+Multiple concurrent sessions are supported.
+
+Each session belongs to exactly one user and may contain
+multiple historical refresh token records.
+
+The proposed absolute session lifetime is 30 days.
+
+Refresh token renewal must not extend a session beyond
+its absolute expiration.
+
+Session revocation must prevent future token renewal.
+
+Immediate access token invalidation requires server-side
+session validation or an equivalent revocation mechanism.
+
+## Proposed Data Model
+
+```mermaid
+erDiagram
+    USERS ||--o{ AUTH_SESSIONS : owns
+    AUTH_SESSIONS ||--o{ REFRESH_TOKENS : contains
+
+    AUTH_SESSIONS {
+        uuid id PK
+        uuid user_id FK
+        timestamp created_at_utc
+        timestamp expires_at_utc
+        timestamp revoked_at_utc
+    }
+
+    REFRESH_TOKENS {
+        uuid id PK
+        uuid session_id FK
+        string token_hash UK
+        timestamp created_at_utc
+        timestamp expires_at_utc
+        timestamp consumed_at_utc
+        timestamp revoked_at_utc
+    }
+```
+
+The final schema will be established during implementation.
+
+## Browser Security
+
+The future React frontend must avoid storing authentication
+tokens in localStorage.
+
+The proposed browser strategy uses short-lived access
+tokens in memory and refresh tokens in Secure, HttpOnly
+cookies with an appropriate SameSite policy.
+
+Cookie-based authentication operations must include
+appropriate CSRF protection.
+
+CORS must use explicitly allowed origins.
+
+## Secrets Management
+
+Local development secrets are managed through
+.NET User Secrets.
+
+Production secrets must be provided through a secure
+deployment-specific secret management mechanism.
+
+JWT signing keys, Google client secrets, database
+passwords, and authentication tokens must never be
+committed to version control.
+
+## Testing Strategy
+
+Authentication tests must cover:
+
+- Successful and unsuccessful registration.
+- Password policy enforcement.
+- Duplicate user registration.
+- Successful and unsuccessful login.
+- Account lockout.
+- JWT validation and expiration.
+- Refresh token rotation.
+- Concurrent refresh requests.
+- Refresh token reuse detection.
+- Session expiration and revocation.
+- Role-based authorization.
+- Privilege escalation prevention.
+- Cross-user access prevention.
+- External identity validation and account linking.
+
+Existing financial domain and persistence tests
+must continue to pass.
+
+## Current Limitations
+
+This document describes the planned authentication
+architecture for v0.3.0.
+
+Authentication functionality is not yet implemented.
+
+Mandatory email verification, password recovery,
+production secret management, and comprehensive
+security validation remain production release requirements.
+
+## Identity Foundation Implementation
+
+Status: Implemented and verified in development.
+
+The current implementation includes:
+
+- ASP.NET Core Identity with GUID-based user identifiers.
+- Entity Framework Core Identity stores.
+- PostgreSQL persistence.
+- Custom password validation.
+- Password hashing through ASP.NET Core Identity.
+- Account lockout configuration.
+- Data Protection service registration.
+- Unique normalized email database index.
+- User and Admin role initialization.
+- Startup integration before accepting HTTP requests.
+
+### Database Migration
+
+The following migration enforces normalized email uniqueness:
+
+`20261227222757_EnforceUniqueNormalizedEmail`
+
+The migration was applied successfully to the development
+database and verified through PostgreSQL system catalogs.
+
+### Verification
+
+The Identity foundation is covered by 35 integration tests.
+
+The complete FinSight regression suite contains 257 passing
+tests.
+
+See [Identity Security Testing](../testing/identity-testing.md)
+for test details and current limitations.
+
+### Deployment Considerations
+
+Database migrations must be applied before API startup.
+
+Role initialization is sequentially idempotent but does not
+yet coordinate concurrent startup across multiple replicas.
+
+No administrator accounts or default credentials are
+created automatically.
+
+Production Data Protection key persistence and protection
+must be configured before deployment.

@@ -17,5 +17,9 @@ public sealed class ApplicationUserConfiguration
             .HasColumnName("created_at_utc")
             .HasColumnType("timestamp with time zone")
             .IsRequired();
+
+        builder.HasIndex(user => user.NormalizedEmail)
+            .HasDatabaseName("EmailIndex")
+            .IsUnique();
     }
 }

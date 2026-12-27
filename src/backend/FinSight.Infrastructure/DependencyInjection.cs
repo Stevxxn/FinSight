@@ -1,5 +1,10 @@
 
+using FinSight.Infrastructure.Identity;
+using FinSight.Infrastructure.Identity.Configuration;
+using FinSight.Infrastructure.Identity.Initialization;
+using FinSight.Infrastructure.Identity.Validators;
 using FinSight.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +30,19 @@ public static class DependencyInjection
         {
             options.UseNpgsql(connectionString);
         });
+
+        services.AddDataProtection();
+
+        services
+            .AddIdentityCore<ApplicationUser>(
+                IdentityConfiguration.Configure)
+            .AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<FinSightDbContext>()
+            .AddSignInManager()
+            .AddDefaultTokenProviders()
+            .AddPasswordValidator<FinSightPasswordValidator>();
+
+        services.AddScoped<IdentityInitializer>();
 
         return services;
     }

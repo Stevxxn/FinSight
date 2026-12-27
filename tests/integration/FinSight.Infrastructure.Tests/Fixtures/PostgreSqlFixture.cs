@@ -83,4 +83,10 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
     {
         await _container.DisposeAsync();
     }
+
+    public string GetConnectionString()
+    {
+        return _container.GetConnectionString();
+    }
+
 }
