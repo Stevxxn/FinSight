@@ -6,4 +6,8 @@
     <Project Path="src/backend/FinSight.Domain/FinSight.Domain.csproj" />
     <Project Path="src/backend/FinSight.Infrastructure/FinSight.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/unit/">
+    <Project Path="tests/unit/FinSight.Domain.Tests/FinSight.Domain.Tests.csproj" />
+  </Folder>
 </Solution>
