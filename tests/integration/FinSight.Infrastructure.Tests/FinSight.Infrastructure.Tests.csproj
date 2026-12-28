@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\backend\FinSight.Infrastructure\FinSight.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\src\backend\FinSight.Domain\FinSight.Domain.csproj" />
+    <ProjectReference Include="..\..\..\src\backend\FinSight.Api\FinSight.Api.csproj" />
   </ItemGroup>
 
 </Project>

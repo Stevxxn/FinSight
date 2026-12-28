@@ -346,3 +346,87 @@ bringing the complete FinSight test suite to 522 passing tests.
 
 See [JWT Authentication Testing](../testing/jwt-testing.md)
 for test coverage details and limitations.
+
+## Session and Refresh Token Infrastructure
+
+FinSight implements persistent authentication sessions
+and refresh tokens using PostgreSQL.
+
+### Session Security
+
+- Absolute session lifetime of 30 days.
+- Independent sessions for multiple devices.
+- Session expiration and revocation tracking.
+- Optional IP address and user agent metadata.
+- Optimistic concurrency control using PostgreSQL xmin.
+
+### Refresh Token Security
+
+- Cryptographically secure 256-bit random tokens.
+- Base64URL encoding.
+- SHA-256 token hash persistence.
+- Seven-day refresh token lifetime.
+- Expiration bounded by the parent session.
+- Token consumption and replacement tracking.
+- Same-session replacement constraints.
+
+Raw refresh tokens are never persisted in the database.
+
+The persistence layer supports transactional token
+replacement. The application-level rotation workflow
+and reuse detection remain pending.
+
+Database migration:
+
+`20261228010334_AddAuthenticationSessionsAndRefreshTokens`
+
+See [Session and Token Testing](../testing/session-token-testing.md).
+
+## Registration and Login Implementation
+
+FinSight provides email and password authentication
+through ASP.NET Core Identity.
+
+### Registration
+
+Registration creates a new user and assigns the default
+User role within a database transaction.
+
+Public registration cannot assign administrative roles.
+
+Passwords are validated and hashed using the configured
+ASP.NET Core Identity password infrastructure.
+
+### Login
+
+Successful authentication creates an independent session,
+generates a JWT access token, and issues a refresh token.
+
+Access tokens are returned in the JSON response.
+Refresh tokens are delivered through an HTTP-only cookie.
+
+### Refresh Cookie Configuration
+
+- Name: __Secure-FinSight.RefreshToken
+- HttpOnly: true
+- Secure: true
+- SameSite: Strict
+- Path: /api/auth
+
+### Implemented Endpoints
+
+| Method | Endpoint |
+|--------|----------|
+| POST | /api/auth/register |
+| POST | /api/auth/login |
+| GET | /api/auth/me |
+
+### Authentication Status
+
+The registration and login implementation has been
+validated through 25 additional integration tests.
+
+The complete solution currently contains 547 passing
+automated tests.
+
+See [Authentication Endpoint Testing](../testing/authentication-endpoint-testing.md).

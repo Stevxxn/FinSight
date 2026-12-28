@@ -9,6 +9,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using FinSight.Infrastructure.Identity.Tokens;
+using FinSight.Application.Authentication.Interfaces;
+using FinSight.Infrastructure.Identity.Services;
 
 namespace FinSight.Infrastructure;
 
@@ -46,6 +48,12 @@ public static class DependencyInjection
         services.AddScoped<IdentityInitializer>();
 
         services.AddSingleton<RefreshTokenGenerator>();
+
+        services.AddScoped<AuthenticationSessionService>();
+
+        services.AddScoped<
+            IAuthenticationService,
+            AuthenticationService>();
 
         return services;
     }
