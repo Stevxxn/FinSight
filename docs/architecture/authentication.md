@@ -272,3 +272,77 @@ created automatically.
 
 Production Data Protection key persistence and protection
 must be configured before deployment.
+
+## JWT Access Token Implementation
+
+FinSight implements JWT Bearer authentication using ASP.NET Core.
+
+### Token Configuration
+
+| Property | Value |
+|---|---|
+| Signing algorithm | HS256 |
+| Minimum signing key size | 256 bits |
+| Issuer | FinSight |
+| Audience | FinSight.Api |
+| Access token lifetime | 15 minutes |
+| Clock skew | 30 seconds |
+| Token type | Bearer |
+
+Signing keys are supplied through secure configuration
+and must never be committed to source control.
+
+### Application Contracts
+
+The Application layer defines:
+
+- IAccessTokenGenerator
+- AccessTokenResult
+
+The Infrastructure layer implements these contracts without
+introducing infrastructure dependencies into the Application layer.
+
+### Token Claims
+
+- sub: User identifier.
+- sid: Authentication session identifier.
+- jti: Unique access token identifier.
+- iat: Issued-at timestamp.
+- nbf: Not-before timestamp.
+- exp: Expiration timestamp.
+- role: Assigned application roles.
+- iss: Token issuer.
+- aud: Token audience.
+
+### Session Enforcement
+
+Cryptographic token validation is followed by a database-backed
+authentication session validation.
+
+Protected requests require:
+
+- An existing authentication session.
+- A matching session owner.
+- An active and non-revoked session.
+- A non-locked user account.
+- Token roles matching current database role assignments.
+
+This approach allows revoked sessions and outdated role claims
+to be rejected before the access token expires.
+
+### Authorization
+
+Authentication is required by default through an authorization
+fallback policy.
+
+Public endpoints must explicitly allow anonymous access.
+
+Administrative endpoints require the Admin role.
+
+### Automated Validation
+
+The JWT implementation introduces 76 automated tests,
+bringing the complete FinSight test suite to 522 passing tests.
+
+See [JWT Authentication Testing](../testing/jwt-testing.md)
+for test coverage details and limitations.
