@@ -16,6 +16,9 @@ builder.Services.AddInfrastructure(
 builder.Services.AddFinSightJwtAuthentication(
     builder.Configuration);
 
+builder.Services.AddFinSightGoogleAuthentication(
+    builder.Configuration);
+
 var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())

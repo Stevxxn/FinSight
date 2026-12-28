@@ -584,6 +584,51 @@ namespace FinSight.Infrastructure.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("FinSight.Infrastructure.Identity.Google.GoogleAuthenticationChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BrowserBindingHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("browser_binding_hash");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<string>("NonceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("nonce_hash");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("ix_google_challenges_expiration");
+
+                    b.HasIndex("NonceHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_google_challenges_nonce_hash");
+
+                    b.ToTable("google_auth_challenges", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_google_challenges_binding_hash", "browser_binding_hash ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_google_challenges_expiration", "isfinite(created_at_utc)\nAND isfinite(expires_at_utc)\nAND expires_at_utc =\n    created_at_utc + interval '5 minutes'");
+
+                            t.HasCheckConstraint("ck_google_challenges_nonce_hash", "nonce_hash ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
             modelBuilder.Entity("FinSight.Infrastructure.Identity.Sessions.AuthenticationSession", b =>
                 {
                     b.Property<Guid>("Id")

@@ -5,7 +5,7 @@ using FinSight.Infrastructure.Identity.Sessions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-
+using FinSight.Infrastructure.Identity.Google;
 namespace FinSight.Infrastructure.Persistence;
 
 public sealed class FinSightDbContext
@@ -36,6 +36,10 @@ public sealed class FinSightDbContext
 
     public DbSet<RefreshToken> RefreshTokens
         => Set<RefreshToken>();
+
+    public DbSet<GoogleAuthenticationChallenge>
+        GoogleAuthenticationChallenges
+            => Set<GoogleAuthenticationChallenge>();
 
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)

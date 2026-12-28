@@ -113,6 +113,7 @@ public sealed class MigrationTests
             "auth_sessions",
             "budgets",
             "categories",
+            "google_auth_challenges",
             "invoice_items",
             "invoices",
             "refresh_tokens",

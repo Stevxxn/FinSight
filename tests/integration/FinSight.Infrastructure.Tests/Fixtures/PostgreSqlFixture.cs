@@ -76,6 +76,7 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
                 user_roles,
                 role_claims,
                 roles,
+                google_auth_challenges,
                 users
             RESTART IDENTITY;
             """);

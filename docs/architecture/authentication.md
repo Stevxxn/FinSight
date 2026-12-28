@@ -430,3 +430,79 @@ The complete solution currently contains 547 passing
 automated tests.
 
 See [Authentication Endpoint Testing](../testing/authentication-endpoint-testing.md).
+
+## Google Authentication Implementation
+
+FinSight supports Google Sign-In through Google Identity Services.
+
+### Authentication Flow
+
+1. The browser requests a new authentication challenge.
+2. The API generates a nonce and an independent browser binding.
+3. Only SHA-256 hashes are persisted in PostgreSQL.
+4. The browser receives the nonce and a secure binding cookie.
+5. Google authenticates the user and returns an ID token.
+6. FinSight validates the Google token and its claims.
+7. The authentication challenge is consumed atomically.
+8. ASP.NET Core Identity resolves the Google provider subject.
+9. A new account is created when appropriate.
+10. FinSight issues its own access and refresh tokens.
+
+### Endpoints
+
+| Method | Endpoint | Authentication |
+|---|---|---|
+| POST | /api/auth/google/challenge | Anonymous |
+| POST | /api/auth/google | Anonymous |
+
+### Configuration
+
+The Google OAuth client ID is configured through:
+
+- Development: ASP.NET Core User Secrets.
+- Deployment: Google__ClientId environment variable.
+
+The Google client secret is not required for the implemented
+Google Identity Services ID token authentication flow.
+
+### Account Management
+
+Google accounts are identified using the provider subject
+rather than the email address alone.
+
+Automatic linking with existing local accounts is prohibited.
+
+New Google users receive the User role and do not require
+a local password.
+
+Internal email confirmation remains independent from Google's
+email verification status.
+
+### Challenge Security
+
+- Nonce entropy: 256 bits.
+- Browser binding entropy: 256 bits.
+- Challenge lifetime: 5 minutes.
+- Storage: SHA-256 hashes.
+- Consumption: atomic PostgreSQL deletion.
+- Cookie: Secure, HttpOnly and SameSite Strict.
+
+### Persistence
+
+Migration:
+
+20261228061734_AddGoogleAuthenticationChallenges
+
+New table:
+
+google_auth_challenges
+
+### Verification
+
+- 80 Google-specific automated tests passed.
+- 627 full regression tests passed.
+- Real Google Sign-In smoke test passed.
+- Protected endpoint authorization verified.
+
+Additional production security controls will be implemented
+during subsequent v0.3.0 development phases.
