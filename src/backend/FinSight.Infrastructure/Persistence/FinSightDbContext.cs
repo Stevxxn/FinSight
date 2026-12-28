@@ -1,6 +1,7 @@
 
 using FinSight.Domain.Entities;
 using FinSight.Infrastructure.Identity;
+using FinSight.Infrastructure.Identity.Sessions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,11 @@ public sealed class FinSightDbContext
 
     public DbSet<InvoiceItem> InvoiceItems => Set<InvoiceItem>();
 
+    public DbSet<AuthenticationSession> AuthenticationSessions
+        => Set<AuthenticationSession>();
+
+    public DbSet<RefreshToken> RefreshTokens
+        => Set<RefreshToken>();
 
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
@@ -57,5 +63,4 @@ public sealed class FinSightDbContext
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(FinSightDbContext).Assembly);
     }
-
 }

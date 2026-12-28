@@ -61,6 +61,8 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         await context.Database.ExecuteSqlRawAsync(
             """
             TRUNCATE TABLE
+                refresh_tokens,
+                auth_sessions,
                 invoice_items,
                 invoices,
                 transactions,
@@ -88,5 +90,4 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
     {
         return _container.GetConnectionString();
     }
-
 }

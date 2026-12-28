@@ -12,5 +12,6 @@
   </Folder>
   <Folder Name="/tests/unit/">
     <Project Path="tests/unit/FinSight.Domain.Tests/FinSight.Domain.Tests.csproj" />
+    <Project Path="tests/unit/FinSight.Infrastructure.UnitTests/FinSight.Infrastructure.UnitTests.csproj" />
   </Folder>
 </Solution>

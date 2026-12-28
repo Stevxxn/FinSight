@@ -1,4 +1,5 @@
 
+
 using FinSight.Infrastructure.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -29,30 +30,52 @@ public sealed class MigrationTests
     }
 
     [Fact]
-    public async Task Database_ShouldBeReachable()
+    public async Task Database_ShouldApplyUniqueEmailMigration()
     {
-        // Arrange
         await using var context = _fixture.CreateDbContext();
 
-        // Act
+        var appliedMigrations =
+            await context.Database.GetAppliedMigrationsAsync();
+
+        Assert.Contains(
+            "20261227222757_EnforceUniqueNormalizedEmail",
+            appliedMigrations);
+    }
+
+    [Fact]
+    public async Task Database_ShouldApplyAuthenticationSessionsMigration()
+    {
+        await using var context = _fixture.CreateDbContext();
+
+        var appliedMigrations =
+            await context.Database.GetAppliedMigrationsAsync();
+
+        Assert.Contains(
+            appliedMigrations,
+            migration => migration.EndsWith(
+                "_AddAuthenticationSessionsAndRefreshTokens",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Database_ShouldBeReachable()
+    {
+        await using var context = _fixture.CreateDbContext();
+
         var canConnect =
             await context.Database.CanConnectAsync();
 
-        // Assert
         Assert.True(canConnect);
     }
 
     [Fact]
     public async Task Database_ShouldHaveInitialMigrationApplied()
     {
-        // Arrange
         await using var context = _fixture.CreateDbContext();
 
-        // Act
         var appliedMigrations =
             await context.Database.GetAppliedMigrationsAsync();
 
-        // Assert
         Assert.Contains(
             "20261227040155_InitialCreate",
             appliedMigrations);
@@ -61,31 +84,38 @@ public sealed class MigrationTests
     [Fact]
     public async Task Database_ShouldHaveNoPendingMigrations()
     {
-        // Arrange
         await using var context = _fixture.CreateDbContext();
 
-        // Act
         var pendingMigrations =
             await context.Database.GetPendingMigrationsAsync();
 
-        // Assert
         Assert.Empty(pendingMigrations);
+    }
+
+    [Fact]
+    public async Task Database_ShouldHaveNoPendingModelChanges()
+    {
+        await using var context = _fixture.CreateDbContext();
+
+        Assert.False(
+            context.Database.HasPendingModelChanges());
     }
 
     [Fact]
     public async Task Database_ShouldContainAllExpectedTables()
     {
-        // Arrange
         await using var context = _fixture.CreateDbContext();
 
         string[] expectedTables =
         [
             "__EFMigrationsHistory",
             "accounts",
+            "auth_sessions",
             "budgets",
             "categories",
             "invoice_items",
             "invoices",
+            "refresh_tokens",
             "role_claims",
             "roles",
             "transactions",
@@ -97,7 +127,6 @@ public sealed class MigrationTests
             "users"
         ];
 
-        // Act
         var actualTables = await context.Database
             .SqlQueryRaw<string>(
                 """
@@ -108,7 +137,6 @@ public sealed class MigrationTests
                 """)
             .ToListAsync();
 
-        // Assert
         Assert.Equal(
             expectedTables.OrderBy(name => name),
             actualTables.OrderBy(name => name));

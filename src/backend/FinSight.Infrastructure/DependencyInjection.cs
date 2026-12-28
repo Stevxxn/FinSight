@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using FinSight.Infrastructure.Identity.Tokens;
 
 namespace FinSight.Infrastructure;
 
@@ -43,6 +44,8 @@ public static class DependencyInjection
             .AddPasswordValidator<FinSightPasswordValidator>();
 
         services.AddScoped<IdentityInitializer>();
+
+        services.AddSingleton<RefreshTokenGenerator>();
 
         return services;
     }
