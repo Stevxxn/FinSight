@@ -67,6 +67,10 @@ public sealed class JwtSessionValidator
                 && session.CreatedAtUtc <= utcNow
                 && session.ExpiresAtUtc > utcNow
                 && session.RevokedAtUtc == null
+                && !_context.AdministrativeLocks.Any(accountLock =>
+                    accountLock.UserId == userId
+                    && (accountLock.IsIndefinite
+                        || accountLock.LockedUntilUtc > utcNow))
                 && (!user.LockoutEnabled ||
                     user.LockoutEnd == null ||
                     user.LockoutEnd <= now)

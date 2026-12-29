@@ -514,6 +514,175 @@ namespace FinSight.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FinSight.Infrastructure.Identity.Administration.AdministrativeAuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("integer")
+                        .HasColumnName("action");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at_utc");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("integer")
+                        .HasColumnName("source");
+
+                    b.Property<Guid>("TargetUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAtUtc")
+                        .HasDatabaseName("ix_administrative_audit_date");
+
+                    b.HasIndex("ActorUserId", "OccurredAtUtc")
+                        .HasDatabaseName("ix_administrative_audit_actor_date");
+
+                    b.HasIndex("TargetUserId", "OccurredAtUtc")
+                        .HasDatabaseName("ix_administrative_audit_target_date");
+
+                    b.ToTable("administrative_audit", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_administrative_audit_action", "action BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_administrative_audit_actor_source", "(\n    source = 1\n    AND actor_user_id IS NULL\n)\nOR\n(\n    source = 2\n    AND actor_user_id IS NOT NULL\n)");
+
+                            t.HasCheckConstraint("ck_administrative_audit_finite_date", "isfinite(occurred_at_utc)");
+
+                            t.HasCheckConstraint("ck_administrative_audit_promotion_source", "action <> 1 OR source = 1");
+
+                            t.HasCheckConstraint("ck_administrative_audit_reason", "length(btrim(reason)) > 0");
+
+                            t.HasCheckConstraint("ck_administrative_audit_source", "source IN (1, 2)");
+
+                            t.HasCheckConstraint("ck_administrative_audit_valid_ids", "id <> '00000000-0000-0000-0000-000000000000'\nAND\ntarget_user_id <> '00000000-0000-0000-0000-000000000000'\nAND\n(\n    actor_user_id IS NULL\n    OR actor_user_id <> '00000000-0000-0000-0000-000000000000'\n)");
+                        });
+                });
+
+            modelBuilder.Entity("FinSight.Infrastructure.Identity.Administration.AdministrativeLock", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("IsIndefinite")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_indefinite");
+
+                    b.Property<DateTime>("LockedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_at_utc");
+
+                    b.Property<Guid>("LockedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("locked_by_user_id");
+
+                    b.Property<DateTime?>("LockedUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until_utc");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("LockedByUserId")
+                        .HasDatabaseName("ix_administrative_locks_locked_by");
+
+                    b.HasIndex("LockedUntilUtc")
+                        .HasDatabaseName("ix_administrative_locks_expiration")
+                        .HasFilter("locked_until_utc IS NOT NULL");
+
+                    b.ToTable("administrative_locks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_administrative_locks_distinct_users", "user_id <> locked_by_user_id");
+
+                            t.HasCheckConstraint("ck_administrative_locks_expiration", "(\n    is_indefinite = TRUE\n    AND locked_until_utc IS NULL\n)\nOR\n(\n    is_indefinite = FALSE\n    AND locked_until_utc IS NOT NULL\n    AND locked_until_utc > locked_at_utc\n)");
+
+                            t.HasCheckConstraint("ck_administrative_locks_finite_dates", "isfinite(locked_at_utc)\nAND\n(\n    locked_until_utc IS NULL\n    OR isfinite(locked_until_utc)\n)");
+
+                            t.HasCheckConstraint("ck_administrative_locks_reason", "length(btrim(reason)) > 0");
+
+                            t.HasCheckConstraint("ck_administrative_locks_valid_ids", "user_id <> '00000000-0000-0000-0000-000000000000'\nAND\nlocked_by_user_id <> '00000000-0000-0000-0000-000000000000'");
+                        });
+                });
+
+            modelBuilder.Entity("FinSight.Infrastructure.Identity.Administration.AdministrativeSecurityEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at_utc");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("operation");
+
+                    b.Property<Guid?>("RequestedTargetUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_target_user_id");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_code");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAtUtc")
+                        .HasDatabaseName("ix_admin_security_event_date");
+
+                    b.HasIndex("ActorUserId", "OccurredAtUtc")
+                        .HasDatabaseName("ix_admin_security_event_actor_date");
+
+                    b.HasIndex("RequestedTargetUserId", "OccurredAtUtc")
+                        .HasDatabaseName("ix_admin_security_event_target_date");
+
+                    b.ToTable("administrative_security_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_admin_security_event_finite_date", "isfinite(occurred_at_utc)");
+
+                            t.HasCheckConstraint("ck_admin_security_event_operation", "operation IN (\n    'ListUsers',\n    'GetUser',\n    'LockUser',\n    'UnlockUser',\n    'RevokeSessions'\n)");
+
+                            t.HasCheckConstraint("ck_admin_security_event_status", "status_code IN (400, 401, 403, 404, 409)");
+
+                            t.HasCheckConstraint("ck_admin_security_event_valid_ids", "id <> '00000000-0000-0000-0000-000000000000'\nAND\n(\n    actor_user_id IS NULL\n    OR actor_user_id <>\n        '00000000-0000-0000-0000-000000000000'\n)\nAND\n(\n    requested_target_user_id IS NULL\n    OR requested_target_user_id <>\n        '00000000-0000-0000-0000-000000000000'\n)");
+                        });
+                });
+
             modelBuilder.Entity("FinSight.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -983,6 +1152,35 @@ namespace FinSight.Infrastructure.Persistence.Migrations
                     b.HasOne("FinSight.Domain.Entities.Account", null)
                         .WithMany()
                         .HasForeignKey("TargetAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinSight.Infrastructure.Identity.Administration.AdministrativeAuditEntry", b =>
+                {
+                    b.HasOne("FinSight.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinSight.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinSight.Infrastructure.Identity.Administration.AdministrativeLock", b =>
+                {
+                    b.HasOne("FinSight.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("LockedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FinSight.Infrastructure.Identity.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("FinSight.Infrastructure.Identity.Administration.AdministrativeLock", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

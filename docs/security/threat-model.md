@@ -87,7 +87,75 @@ Additional production requirements include:
 
 ## Status
 
-Initial threat model for v0.3.0.
+Updated during v0.3.0 development. Implemented controls have been validated through automated tests. Remaining controls require implementation and security review.
 
-All mitigations are proposed until implemented and
-validated through automated tests and security review.
+
+## Administrative Security Threats
+
+| ID | Category | Threat | Risk | Mitigation |
+|---|---|---|---|---|
+| E06 | Privilege Escalation | Unverified administrator access | High | Current email confirmation requirement |
+| E07 | Privilege Escalation | Unauthorized administrator provisioning | High | Controlled interactive CLI |
+| T04 | Tampering | Concurrent account locking and authentication | High | User-level locking and transactions |
+| T05 | Tampering | Partial administrative mutation | High | Transactional rollback |
+| R02 | Repudiation | Rejected administrative requests without evidence | Medium | Independent security event persistence |
+| D04 | Denial of Service | Administrative audit event flooding | High | Rate limiting and retention policies |
+| D05 | Denial of Service | Administrative audit database failure | Medium | Bounded persistence attempt and error logging |
+| I06 | Disclosure | Sensitive administrative response properties | High | Restricted response contracts |
+| E08 | Privilege Escalation | Restoration of revoked sessions after unlocking | High | Permanent session revocation |
+
+## Security Control Implementation Status
+
+| Control | Status |
+|---|---|
+| Identity password hashing | Implemented |
+| Password policy and initial blocklist | Implemented; expansion pending |
+| Automatic account lockout | Implemented |
+| Google identity validation | Implemented |
+| Automatic email-based account linking prevention | Implemented |
+| JWT signature and algorithm validation | Implemented |
+| Refresh token hashing and rotation | Implemented |
+| Refresh token reuse detection | Implemented |
+| Server-side session validation | Implemented |
+| Session ownership enforcement | Implemented |
+| Role-based authorization | Implemented |
+| Controlled administrator provisioning | Implemented |
+| Administrator email confirmation enforcement | Implemented |
+| Administrative account locking | Implemented |
+| Transactional administrative auditing | Implemented |
+| Rejected administrative request auditing | Implemented; best-effort |
+| Authentication rate limiting | Pending |
+| Administrative rate limiting | Pending |
+| Comprehensive request size limits | Pending |
+| Browser CSRF and CORS protection | Partial |
+| Security event retention | Pending |
+| Financial resource ownership enforcement | Pending financial API implementation |
+| Production secret management | Pending deployment |
+| Production email verification | Pending |
+| Password recovery | Pending |
+
+## Administrative Audit Residual Risks
+
+Rejected request auditing is not guaranteed during database
+outages or unexpected application failures.
+
+Unmatched routes and rejected CLI operations are outside
+the current administrative HTTP audit scope.
+
+Audit event flooding requires rate limiting and retention
+controls before production deployment.
+
+Successful administrative audit records are transactional,
+but database-level tamper resistance and external immutable
+audit storage are not implemented.
+
+## Development Security Validation
+
+- 835 automated regression tests passed.
+- Seven PostgreSQL migrations applied.
+- Administrative authorization and account protection tested.
+- Transaction rollback and concurrency scenarios tested.
+- Successful and rejected administrative auditing tested.
+
+These results do not constitute production security
+certification or an independent security assessment.

@@ -8,7 +8,7 @@ using FinSight.Infrastructure.Identity.Tokens;
 using FinSight.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-
+using FinSight.Infrastructure.Identity.Administration;
 namespace FinSight.Infrastructure.Identity.Services;
 
 public sealed class RefreshTokenService(
@@ -19,7 +19,9 @@ public sealed class RefreshTokenService(
     SessionRevocationService revocationService,
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    UserLockService userLockService,
+    AdministrativeLockService administrativeLockService)
     : IRefreshTokenService
 {
     public async Task<AuthenticationResult> RefreshAsync(
@@ -53,11 +55,33 @@ public sealed class RefreshTokenService(
                 IsolationLevel.ReadCommitted,
                 cancellationToken);
 
+        var userId = await context.AuthenticationSessions
+            .AsNoTracking()
+            .Where(session => session.Id == sessionId.Value)
+            .Select(session => (Guid?)session.UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (!userId.HasValue)
+        {
+            return AuthenticationResult.Failure(
+                AuthenticationError.InvalidRefreshToken);
+        }
+
+        var user = await userLockService.LockAsync(
+            userId.Value,
+            cancellationToken);
+
+        if (user is null)
+        {
+            return AuthenticationResult.Failure(
+                AuthenticationError.UserNotFound);
+        }
+
         var session = await sessionLockService.LockAsync(
             sessionId.Value,
             cancellationToken);
 
-        if (session is null)
+        if (session is null || session.UserId != user.Id)
         {
             return AuthenticationResult.Failure(
                 AuthenticationError.InvalidRefreshToken);
@@ -130,16 +154,10 @@ public sealed class RefreshTokenService(
                 AuthenticationError.RefreshTokenExpired);
         }
 
-        var user = await userManager.FindByIdAsync(
-            session.UserId.ToString());
-
-        if (user is null)
-        {
-            return AuthenticationResult.Failure(
-                AuthenticationError.UserNotFound);
-        }
-
-        if (await userManager.IsLockedOutAsync(user))
+        if (await userManager.IsLockedOutAsync(user)
+            || await administrativeLockService.IsLockedAsync(
+                user.Id,
+                cancellationToken))
         {
             await revocationService.RevokeLockedSessionAsync(
                 session,

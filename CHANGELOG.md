@@ -7,6 +7,67 @@ The format is based on Keep a Changelog, and this project follows
 Semantic Versioning.
 
 
+## [Unreleased]
+
+### Added
+
+- ASP.NET Core Identity authentication and user management.
+- Email and password registration and login.
+- Custom password validation and automatic account lockout.
+- Unique normalized email enforcement.
+- JWT Bearer authentication with HS256 signing.
+- Persistent authentication sessions.
+- Cryptographically secure refresh token generation.
+- Atomic refresh token rotation and reuse detection.
+- Individual and global session revocation.
+- Google Identity Services authentication.
+- Single-use Google authentication challenges.
+- User and Admin authorization policies.
+- Interactive administrator provisioning CLI.
+- Administrative user listing, search, and pagination.
+- Temporary and indefinite administrative account locks.
+- Administrative session revocation.
+- Transactional administrative audit records.
+- Independent rejected administrative request auditing.
+- Five additional PostgreSQL migrations.
+- Authentication, authorization, and security documentation.
+
+### Security
+
+- SHA-256 refresh token hash persistence.
+- Database-backed JWT session validation.
+- Secure, HttpOnly, SameSite Strict refresh token cookies.
+- Refresh request validation header.
+- Prevention of automatic email-based external account linking.
+- Current email confirmation enforcement for administrators.
+- Protection against public administrative privilege assignment.
+- Protection of administrator accounts against administrative mutations.
+- User-level and session-level concurrency controls.
+- Immediate session revocation following administrative locking.
+- Restricted administrative response contracts.
+
+### Quality
+
+- 835 automated tests passing.
+- 166 domain unit tests.
+- 236 infrastructure unit tests.
+- 433 PostgreSQL integration tests.
+- Successful Release configuration build.
+- Seven applied database migrations.
+- 21 database tables.
+- Real Google Sign-In development smoke test.
+- Manual session management API validation.
+
+### Known Limitations
+
+- Rate limiting and comprehensive browser security controls
+  remain in progress.
+- Production email verification and password recovery are pending.
+- Security event retention and centralized monitoring are pending.
+- Financial API resource ownership enforcement remains pending.
+- This development version is not ready for production deployment.
+
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

@@ -7,14 +7,18 @@ using FinSight.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-
+using FinSight.Infrastructure.Identity.Administration;
+using FinSight.Infrastructure.Identity.Sessions;
 namespace FinSight.Infrastructure.Identity.Services;
 
 public sealed class AuthenticationService(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
     FinSightDbContext context,
-    AuthenticationSessionService sessionService)
+    AuthenticationSessionService sessionService,
+    UserLockService userLockService,
+    AdministrativeLockService administrativeLockService,
+    SessionRevocationService revocationService)
     : IAuthenticationService
 {
     public async Task<AuthenticationResult> RegisterAsync(
@@ -127,13 +131,37 @@ public sealed class AuthenticationService(
                 AuthenticationError.InvalidCredentials);
         }
 
-        var user = await userManager.FindByEmailAsync(
+        var candidate = await userManager.FindByEmailAsync(
             request.Email.Trim());
 
-        if (user is null)
+        if (candidate is null)
         {
             return AuthenticationResult.Failure(
                 AuthenticationError.InvalidCredentials);
+        }
+
+        await using var transaction =
+            await context.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        var user = await userLockService.LockAsync(
+            candidate.Id,
+            cancellationToken);
+
+        if (user is null
+            || user.NormalizedEmail !=
+                userManager.NormalizeEmail(request.Email.Trim()))
+        {
+            return AuthenticationResult.Failure(
+                AuthenticationError.InvalidCredentials);
+        }
+
+        if (await administrativeLockService.IsLockedAsync(
+            user.Id,
+            cancellationToken))
+        {
+            return AuthenticationResult.Failure(
+                AuthenticationError.AccountLocked);
         }
 
         var signIn = await signInManager.CheckPasswordSignInAsync(
@@ -143,23 +171,37 @@ public sealed class AuthenticationService(
 
         if (signIn.IsLockedOut)
         {
+            await revocationService.RevokeAllWithinTransactionAsync(
+                user.Id,
+                SessionRevocationReason.AccountLocked,
+                cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
             return AuthenticationResult.Failure(
                 AuthenticationError.AccountLocked);
         }
 
-        if (!signIn.Succeeded)
+        if (!signIn.Succeeded
+            || await userManager.GetTwoFactorEnabledAsync(user))
         {
+            await transaction.CommitAsync(cancellationToken);
+
             return AuthenticationResult.Failure(
                 AuthenticationError.InvalidCredentials);
         }
 
         var profile = await CreateProfileAsync(user);
 
-        return await sessionService.CreateAsync(
+        var result = await sessionService.CreateAsync(
             profile,
             ipAddress,
             userAgent,
             cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return result;
     }
 
     public async Task<AuthenticatedUser?> GetCurrentUserAsync(

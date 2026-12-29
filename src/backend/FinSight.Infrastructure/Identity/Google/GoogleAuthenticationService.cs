@@ -5,7 +5,7 @@ using FinSight.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-
+using FinSight.Infrastructure.Identity.Administration;
 namespace FinSight.Infrastructure.Identity.Google;
 
 public sealed class GoogleAuthenticationService(
@@ -14,7 +14,9 @@ public sealed class GoogleAuthenticationService(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
     FinSightDbContext context,
-    AuthenticationSessionService sessionService)
+    AuthenticationSessionService sessionService,
+    UserLockService userLockService,
+    AdministrativeLockService administrativeLockService)
 {
     private const string LoginProvider = "Google";
 
@@ -121,6 +123,25 @@ public sealed class GoogleAuthenticationService(
                     throw new InvalidOperationException(
                         "Default role assignment failed.");
                 }
+            }
+
+            var lockedUser = await userLockService.LockAsync(
+                user.Id,
+                cancellationToken);
+
+            if (lockedUser is null)
+            {
+                return InvalidCredentials();
+            }
+
+            user = lockedUser;
+
+            if (await administrativeLockService.IsLockedAsync(
+                user.Id,
+                cancellationToken))
+            {
+                return AuthenticationResult.Failure(
+                    AuthenticationError.AccountLocked);
             }
 
             if (await userManager.IsLockedOutAsync(user))

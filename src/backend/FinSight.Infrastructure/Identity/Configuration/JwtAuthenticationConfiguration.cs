@@ -1,11 +1,12 @@
 using FinSight.Application.Authentication.Interfaces;
+using FinSight.Infrastructure.Identity.Constants;
 using FinSight.Infrastructure.Identity.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-
+using FinSight.Infrastructure.Identity.Authorization;
 namespace FinSight.Infrastructure.Identity.Configuration;
 
 public static class JwtAuthenticationConfiguration
@@ -30,6 +31,10 @@ public static class JwtAuthenticationConfiguration
             JwtAccessTokenGenerator>();
 
         services.AddScoped<JwtSessionValidator>();
+
+        services.AddScoped<
+            IAuthorizationHandler,
+            VerifiedAdministratorHandler>();
 
         services
             .AddAuthentication(
@@ -72,6 +77,36 @@ public static class JwtAuthenticationConfiguration
                         JwtBearerDefaults.AuthenticationScheme)
                     .RequireAuthenticatedUser()
                     .Build();
+
+            options.AddPolicy(
+                AuthorizationPolicies.AuthenticatedUser,
+                policy =>
+                {
+                    policy.AddAuthenticationSchemes(
+                        JwtBearerDefaults.AuthenticationScheme);
+
+                    policy.RequireAuthenticatedUser();
+
+                    policy.RequireRole(
+                        ApplicationRoles.User,
+                        ApplicationRoles.Admin);
+                });
+
+            options.AddPolicy(
+                AuthorizationPolicies.AdministratorOnly,
+                policy =>
+                {
+                    policy.AddAuthenticationSchemes(
+                        JwtBearerDefaults.AuthenticationScheme);
+
+                    policy.RequireAuthenticatedUser();
+
+                    policy.RequireRole(
+                        ApplicationRoles.Admin);
+
+                    policy.AddRequirements(
+                        new VerifiedAdministratorRequirement());
+                });
         });
 
         return services;

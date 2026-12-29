@@ -110,6 +110,9 @@ public sealed class MigrationTests
         [
             "__EFMigrationsHistory",
             "accounts",
+            "administrative_audit",
+            "administrative_locks",
+            "administrative_security_events",
             "auth_sessions",
             "budgets",
             "categories",
@@ -141,5 +144,43 @@ public sealed class MigrationTests
         Assert.Equal(
             expectedTables.OrderBy(name => name),
             actualTables.OrderBy(name => name));
+    }
+    [Fact]
+    public async Task Database_ShouldApplyGoogleAuthenticationMigration()
+    {
+        await using var context = _fixture.CreateDbContext();
+
+        var appliedMigrations =
+            await context.Database.GetAppliedMigrationsAsync();
+
+        Assert.Contains(
+            "20261228061734_AddGoogleAuthenticationChallenges",
+            appliedMigrations);
+    }
+
+    [Fact]
+    public async Task Database_ShouldApplyAdministrativeSecurityMigration()
+    {
+        await using var context = _fixture.CreateDbContext();
+
+        var appliedMigrations =
+            await context.Database.GetAppliedMigrationsAsync();
+
+        Assert.Contains(
+            "20261229022810_AddAdministrativeSecurity",
+            appliedMigrations);
+    }
+
+    [Fact]
+    public async Task Database_ShouldApplyAdministrativeSecurityEventsMigration()
+    {
+        await using var context = _fixture.CreateDbContext();
+
+        var appliedMigrations =
+            await context.Database.GetAppliedMigrationsAsync();
+
+        Assert.Contains(
+            "20261229052452_AddAdministrativeSecurityEvents",
+            appliedMigrations);
     }
 }

@@ -61,6 +61,9 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         await context.Database.ExecuteSqlRawAsync(
             """
             TRUNCATE TABLE
+                administrative_security_events,
+                administrative_audit,
+                administrative_locks,
                 refresh_tokens,
                 auth_sessions,
                 invoice_items,

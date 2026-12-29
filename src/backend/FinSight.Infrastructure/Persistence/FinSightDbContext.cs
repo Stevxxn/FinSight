@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using FinSight.Infrastructure.Identity.Google;
+using FinSight.Infrastructure.Identity.Administration;
 namespace FinSight.Infrastructure.Persistence;
 
 public sealed class FinSightDbContext
@@ -41,6 +42,15 @@ public sealed class FinSightDbContext
         GoogleAuthenticationChallenges
             => Set<GoogleAuthenticationChallenge>();
 
+    public DbSet<AdministrativeLock> AdministrativeLocks =>
+        Set<AdministrativeLock>();
+
+    public DbSet<AdministrativeAuditEntry> AdministrativeAuditEntries =>
+        Set<AdministrativeAuditEntry>();
+
+    public DbSet<AdministrativeSecurityEvent>
+        AdministrativeSecurityEvents =>
+            Set<AdministrativeSecurityEvent>();
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {

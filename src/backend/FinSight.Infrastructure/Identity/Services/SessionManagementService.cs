@@ -12,6 +12,7 @@ public sealed class SessionManagementService(
     FinSightDbContext context,
     SessionLockService sessionLockService,
     SessionRevocationService revocationService,
+    UserLockService userLockService,
     TimeProvider timeProvider)
     : ISessionManagementService
 {
@@ -92,41 +93,20 @@ public sealed class SessionManagementService(
                 IsolationLevel.ReadCommitted,
                 cancellationToken);
 
-        var sessionIds = await context.AuthenticationSessions
-            .AsNoTracking()
-            .Where(session =>
-                session.UserId == userId
-                && session.RevokedAtUtc == null)
-            .OrderBy(session => session.Id)
-            .Select(session => session.Id)
-            .ToListAsync(cancellationToken);
+        var user = await userLockService.LockAsync(
+            userId,
+            cancellationToken);
 
-        var revokedCount = 0;
-
-        // Acquire session locks in a deterministic order.
-        foreach (var sessionId in sessionIds)
+        if (user is null)
         {
-            var session = await sessionLockService.LockAsync(
-                sessionId,
-                cancellationToken);
-
-            if (session is null
-                || session.UserId != userId
-                || session.IsRevoked())
-            {
-                continue;
-            }
-
-            var now = GetRevocationTime(session);
-
-            await revocationService.RevokeLockedSessionAsync(
-                session,
-                SessionRevocationReason.UserLogoutAll,
-                now,
-                cancellationToken);
-
-            revokedCount++;
+            return 0;
         }
+
+        var revokedCount =
+            await revocationService.RevokeAllWithinTransactionAsync(
+                userId,
+                SessionRevocationReason.UserLogoutAll,
+                cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 

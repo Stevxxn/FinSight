@@ -62,7 +62,7 @@ flowchart TD
 
 - Five failed login attempts before temporary lockout.
 - Temporary lockout duration of 15 minutes.
-- Authentication endpoint rate limiting.
+- Authentication endpoint rate limiting (pending implementation).
 - Generic authentication failure responses.
 - Email verification infrastructure prepared for future use.
 - Mandatory email verification before production deployment.
@@ -127,7 +127,7 @@ Multiple concurrent sessions are supported.
 Each session belongs to exactly one user and may contain
 multiple historical refresh token records.
 
-The proposed absolute session lifetime is 30 days.
+The absolute session lifetime is 30 days.
 
 Refresh token renewal must not extend a session beyond
 its absolute expiration.
@@ -137,7 +137,7 @@ Session revocation must prevent future token renewal.
 Immediate access token invalidation requires server-side
 session validation or an equivalent revocation mechanism.
 
-## Proposed Data Model
+## Core Authentication Data Model
 
 ```mermaid
 erDiagram
@@ -163,7 +163,7 @@ erDiagram
     }
 ```
 
-The final schema will be established during implementation.
+This diagram represents the core session and refresh token relationships.
 
 ## Browser Security
 
@@ -215,10 +215,7 @@ must continue to pass.
 
 ## Current Limitations
 
-This document describes the planned authentication
-architecture for v0.3.0.
-
-Authentication functionality is not yet implemented.
+Authentication and authorization are implemented and validated in development. Additional security hardening remains in progress.
 
 Mandatory email verification, password recovery,
 production secret management, and comprehensive
@@ -337,7 +334,7 @@ fallback policy.
 
 Public endpoints must explicitly allow anonymous access.
 
-Administrative endpoints require the Admin role.
+Administrative endpoints require the Admin role and a currently confirmed email address.
 
 ### Automated Validation
 
@@ -372,9 +369,7 @@ and refresh tokens using PostgreSQL.
 
 Raw refresh tokens are never persisted in the database.
 
-The persistence layer supports transactional token
-replacement. The application-level rotation workflow
-and reuse detection remain pending.
+Transactional token replacement, refresh token rotation, and reuse detection are implemented.
 
 Database migration:
 
@@ -518,7 +513,7 @@ Each refresh operation executes within a PostgreSQL transaction and acquires a r
 1. Validate the refresh token format.
 2. Locate the associated authentication session using the token hash.
 3. Begin a database transaction.
-4. Acquire an exclusive row-level lock on the session.
+4. Acquire an exclusive row-level lock on the user, followed by the session.
 5. Validate session status, token status, expiration, and user eligibility.
 6. Detect previously consumed refresh tokens.
 7. Generate and persist a replacement refresh token.
@@ -538,7 +533,7 @@ sequenceDiagram
     Client->>API: POST /api/auth/refresh
     API->>Service: Validate refresh token
     Service->>PostgreSQL: Begin transaction
-    Service->>PostgreSQL: Lock authentication session
+    Service->>PostgreSQL: Lock user, then authentication session
 
     alt Consumed token detected
         Service->>PostgreSQL: Revoke session and token family
@@ -597,7 +592,7 @@ Database transactions ensure that token rotation and session revocation are atom
 
 Row-level locking serializes conflicting operations targeting the same authentication session.
 
-Independent sessions can execute refresh operations concurrently.
+Refresh operations for the same user are serialized by the user-level lock. Operations for different users may execute concurrently.
 
 ### Verification
 
@@ -606,3 +601,112 @@ The implementation passed 47 new automated tests and 15 manual API checks.
 The complete FinSight regression suite passed all 674 automated tests.
 
 See [Session Management and Refresh Token Testing](../testing/session-management-testing.md) for detailed results and remaining limitations.
+
+
+## Administrative Authorization and Account Management
+
+### Authorization Policies
+
+FinSight defines the following named authorization policies:
+
+| Policy | Requirements |
+|---|---|
+| AuthenticatedUser | Authenticated User or Admin |
+| AdministratorOnly | Authenticated Admin with confirmed email |
+
+Administrative authorization validates the current email
+confirmation state against PostgreSQL.
+
+Public registration cannot assign administrative privileges.
+
+### Administrator Provisioning
+
+Administrators are provisioned through an interactive CLI:
+
+    dotnet run --project src/backend/FinSight.Api -- admin promote
+
+Provisioning requires an existing account, confirmed email,
+an unlocked account, an administrative reason, and explicit
+operator confirmation.
+
+Successful promotion revokes existing sessions and creates
+a persistent audit entry.
+
+No default administrator accounts or passwords are created.
+
+### Administrative Endpoints
+
+| Method | Endpoint |
+|---|---|
+| GET | /api/admin/users |
+| GET | /api/admin/users/{id} |
+| POST | /api/admin/users/{id}/lock |
+| POST | /api/admin/users/{id}/unlock |
+| POST | /api/admin/users/{id}/revoke-sessions |
+
+Administrative privileges do not grant unrestricted access
+to private financial records.
+
+Administrator accounts are protected against administrative
+account mutations through these endpoints.
+
+### Administrative Account Locks
+
+Administrative locks are independent from automatic Identity
+lockout and support temporary and indefinite restrictions.
+
+Account locking revokes existing authentication sessions
+and associated refresh tokens.
+
+Expiration or removal of an administrative lock does not
+restore previously revoked sessions.
+
+### Concurrency Control
+
+Security-sensitive operations use PostgreSQL transactions
+and row-level locks.
+
+Operations requiring both user and session locks acquire
+the user lock before the session lock.
+
+Administrative operations involving multiple users acquire
+user locks in deterministic identifier order.
+
+### Administrative Audit Architecture
+
+Successful administrative mutations are persisted in
+administrative_audit within the operation transaction.
+
+Rejected administrative HTTP requests are persisted in
+administrative_security_events through an independent
+database scope.
+
+Rejected request auditing records controlled operation names,
+HTTP status codes, UTC timestamps, and optional actor and
+requested target identifiers.
+
+Rejected request auditing is best-effort during database
+failures. It does not replace centralized security monitoring.
+
+### Database Migrations
+
+- 20261229022810_AddAdministrativeSecurity
+- 20261229052452_AddAdministrativeSecurityEvents
+
+The development database contains seven applied migrations
+and 21 tables.
+
+### Verification
+
+The complete regression suite contains 835 passing tests.
+
+See [Administrative Security Testing](../testing/administration-testing.md).
+
+### Remaining Security Requirements
+
+- Authentication and administrative endpoint rate limiting.
+- Complete browser CSRF and CORS configuration.
+- Security event retention and monitoring.
+- Audit persistence failure testing.
+- Production email verification and password recovery.
+- Production deployment security validation.
