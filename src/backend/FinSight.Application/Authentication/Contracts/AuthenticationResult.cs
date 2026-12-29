@@ -2,6 +2,9 @@
 
 public sealed class AuthenticationResult
 {
+    private AuthenticationResult()
+    {
+    }
     public bool Succeeded =>
         Error == AuthenticationError.None;
 
@@ -63,6 +66,8 @@ public sealed class AuthenticationResult
             Errors = errors
         };
     }
+
+
 
     public override string ToString()
     {

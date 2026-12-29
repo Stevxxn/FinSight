@@ -51,6 +51,18 @@ public static class DependencyInjection
 
         services.AddScoped<AuthenticationSessionService>();
 
+        services.AddScoped<SessionLockService>();
+
+        services.AddScoped<SessionRevocationService>();
+
+        services.AddScoped<
+            IRefreshTokenService,
+            RefreshTokenService>();
+
+        services.AddScoped<
+            ISessionManagementService,
+            SessionManagementService>();
+
         services.AddScoped<
             IAuthenticationService,
             AuthenticationService>();

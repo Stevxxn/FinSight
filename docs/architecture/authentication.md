@@ -506,3 +506,103 @@ google_auth_challenges
 
 Additional production security controls will be implemented
 during subsequent v0.3.0 development phases.
+
+## Refresh Token Rotation and Session Management Implementation
+
+Refresh tokens are generated using a cryptographically secure random number generator and persisted exclusively as SHA-256 hashes.
+
+Each refresh operation executes within a PostgreSQL transaction and acquires a row-level lock on the associated authentication session.
+
+### Rotation Workflow
+
+1. Validate the refresh token format.
+2. Locate the associated authentication session using the token hash.
+3. Begin a database transaction.
+4. Acquire an exclusive row-level lock on the session.
+5. Validate session status, token status, expiration, and user eligibility.
+6. Detect previously consumed refresh tokens.
+7. Generate and persist a replacement refresh token.
+8. Mark the previous token as consumed.
+9. Commit the transaction.
+10. Return a new access token and refresh token cookie.
+
+### Rotation Sequence
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant API
+    participant Service
+    participant PostgreSQL
+
+    Client->>API: POST /api/auth/refresh
+    API->>Service: Validate refresh token
+    Service->>PostgreSQL: Begin transaction
+    Service->>PostgreSQL: Lock authentication session
+
+    alt Consumed token detected
+        Service->>PostgreSQL: Revoke session and token family
+        Service->>PostgreSQL: Commit transaction
+        Service-->>API: Authentication failure
+        API-->>Client: 401 Unauthorized
+    else Valid refresh token
+        Service->>PostgreSQL: Insert replacement token
+        Service->>PostgreSQL: Consume previous token
+        Service->>PostgreSQL: Commit transaction
+        Service-->>API: Authentication result
+        API-->>Client: New access token and secure cookie
+    else Invalid or expired token
+        Service-->>API: Authentication failure
+        API-->>Client: 401 Unauthorized
+    end
+```
+
+### Session Management Endpoints
+
+| Method | Endpoint | Authentication |
+|---|---|---|
+| POST | `/api/auth/refresh` | Refresh token cookie |
+| GET | `/api/auth/sessions` | Bearer JWT |
+| POST | `/api/auth/logout` | Bearer JWT |
+| POST | `/api/auth/logout-all` | Bearer JWT |
+| DELETE | `/api/auth/sessions/{id}` | Bearer JWT |
+
+Session operations enforce ownership restrictions. Users cannot retrieve or revoke sessions belonging to other accounts.
+
+### Refresh Token Cookie
+
+The refresh token is transported using the `__Secure-FinSight.RefreshToken` cookie.
+
+Cookie attributes:
+
+- HttpOnly
+- Secure
+- SameSite=Strict
+- Path=/api/auth
+- Explicit expiration
+
+Refresh requests must include the `X-FinSight-Request: refresh` header.
+
+This header provides an additional request validation mechanism but does not replace a complete browser security configuration.
+
+### Session Revocation
+
+Revocation invalidates the authentication session and its associated refresh tokens.
+
+JWT session validation checks the current database state, preventing subsequent authenticated requests from using revoked sessions.
+
+### Transaction and Concurrency Guarantees
+
+Database transactions ensure that token rotation and session revocation are atomic under the tested failure scenarios.
+
+Row-level locking serializes conflicting operations targeting the same authentication session.
+
+Independent sessions can execute refresh operations concurrently.
+
+### Verification
+
+The implementation passed 47 new automated tests and 15 manual API checks.
+
+The complete FinSight regression suite passed all 674 automated tests.
+
+See [Session Management and Refresh Token Testing](../testing/session-management-testing.md) for detailed results and remaining limitations.

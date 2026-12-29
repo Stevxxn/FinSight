@@ -1,4 +1,5 @@
-﻿namespace FinSight.Application.Authentication.Contracts;
+﻿
+namespace FinSight.Application.Authentication.Contracts;
 
 public enum AuthenticationError
 {
@@ -7,5 +8,11 @@ public enum AuthenticationError
     DuplicateEmail = 2,
     InvalidCredentials = 3,
     AccountLocked = 4,
-    UserNotFound = 5
+    UserNotFound = 5,
+    InvalidRefreshToken = 6,
+    RefreshTokenExpired = 7,
+    RefreshTokenReuse = 8,
+    SessionExpired = 9,
+    SessionRevoked = 10,
+    SessionNotFound = 11
 }
