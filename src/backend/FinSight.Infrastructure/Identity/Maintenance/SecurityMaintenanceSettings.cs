@@ -4,7 +4,7 @@ public sealed class SecurityMaintenanceSettings
 {
     public const string SectionName = "SecurityMaintenance";
 
-    public bool Enabled { get; init; } = true;
+    public bool Enabled { get; init; } = false;
 
     public int IntervalMinutes { get; init; } = 60;
 
