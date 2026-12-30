@@ -2,7 +2,8 @@ using FinSight.Application.Authentication.Contracts;
 using FinSight.Infrastructure.Identity.Google;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-
+using FinSight.Api.Security;
+using Microsoft.AspNetCore.RateLimiting;
 namespace FinSight.Api.Controllers;
 
 [ApiController]
@@ -16,32 +17,20 @@ public sealed class GoogleAuthController(
     GoogleAuthenticationService authenticationService)
     : ControllerBase
 {
-    private const string ChallengeCookieName =
-        "__Secure-FinSight.GoogleChallenge";
 
-    private const string RefreshCookieName =
-        "__Secure-FinSight.RefreshToken";
 
     [HttpPost("challenge")]
+    [EnableRateLimiting(RateLimitPolicies.GoogleChallenge)]
     public async Task<IActionResult> Challenge(
         CancellationToken cancellationToken)
     {
         var challenge = await challengeService.CreateAsync(
             cancellationToken);
 
-        Response.Cookies.Append(
-            ChallengeCookieName,
+        AuthenticationCookies.AppendChallenge(
+            Response,
             challenge.BrowserBinding,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true,
-                SameSite = SameSiteMode.Strict,
-                Path = "/api/auth/google",
-                Expires = new DateTimeOffset(
-                    challenge.ExpiresAtUtc),
-                IsEssential = true
-            });
+            challenge.ExpiresAtUtc);
 
         return Ok(new
         {
@@ -51,23 +40,17 @@ public sealed class GoogleAuthController(
     }
 
     [HttpPost]
+    [EnableRateLimiting(RateLimitPolicies.GoogleLogin)]
     public async Task<IActionResult> Login(
         [FromBody] GoogleLoginRequest request,
         CancellationToken cancellationToken)
     {
         Request.Cookies.TryGetValue(
-            ChallengeCookieName,
+            AuthenticationCookies.ChallengeCookieName,
             out var browserBinding);
 
-        Response.Cookies.Delete(
-            ChallengeCookieName,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true,
-                SameSite = SameSiteMode.Strict,
-                Path = "/api/auth/google"
-            });
+        AuthenticationCookies.DeleteChallenge(
+            Response);
 
         var result = await authenticationService.LoginAsync(
             request.IdToken,
@@ -85,19 +68,10 @@ public sealed class GoogleAuthController(
             });
         }
 
-        Response.Cookies.Append(
-            RefreshCookieName,
+        AuthenticationCookies.AppendRefresh(
+            Response,
             result.RefreshToken!,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true,
-                SameSite = SameSiteMode.Strict,
-                Path = "/api/auth",
-                Expires = new DateTimeOffset(
-                    result.RefreshTokenExpiresAtUtc!.Value),
-                IsEssential = true
-            });
+            result.RefreshTokenExpiresAtUtc!.Value);
 
         return Ok(new
         {

@@ -3,7 +3,8 @@ using FinSight.Application.Authentication.Contracts;
 using FinSight.Application.Authentication.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-
+using FinSight.Api.Security;
+using Microsoft.AspNetCore.RateLimiting;
 namespace FinSight.Api.Controllers;
 
 [ApiController]
@@ -15,11 +16,10 @@ public sealed class AuthController(
     IAuthenticationService authenticationService)
     : ControllerBase
 {
-    private const string RefreshCookieName =
-        "__Secure-FinSight.RefreshToken";
 
-    [HttpPost("register")]
+[HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Register)]
     public async Task<IActionResult> Register(
         [FromBody] RegisterRequest request,
         CancellationToken cancellationToken)
@@ -53,6 +53,7 @@ public sealed class AuthController(
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
     public async Task<IActionResult> Login(
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
@@ -72,19 +73,10 @@ public sealed class AuthController(
             });
         }
 
-        Response.Cookies.Append(
-            RefreshCookieName,
+        AuthenticationCookies.AppendRefresh(
+            Response,
             result.RefreshToken!,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true,
-                SameSite = SameSiteMode.Strict,
-                Path = "/api/auth",
-                Expires = new DateTimeOffset(
-                    result.RefreshTokenExpiresAtUtc!.Value),
-                IsEssential = true
-            });
+            result.RefreshTokenExpiresAtUtc!.Value);
 
         return Ok(new
         {

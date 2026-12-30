@@ -3,7 +3,8 @@ using FinSight.Application.Administration.Interfaces;
 using FinSight.Infrastructure.Identity.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-
+using FinSight.Api.Security;
+using Microsoft.AspNetCore.RateLimiting;
 namespace FinSight.Api.Controllers;
 
 [ApiController]
@@ -17,6 +18,7 @@ public sealed class AdminUsersController(
     : ControllerBase
 {
     [HttpGet]
+    [EnableRateLimiting(RateLimitPolicies.AdministrativeRead)]
     public async Task<IActionResult> GetUsers(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -48,6 +50,7 @@ public sealed class AdminUsersController(
     }
 
     [HttpGet("{id:guid}")]
+    [EnableRateLimiting(RateLimitPolicies.AdministrativeRead)]
     public async Task<IActionResult> GetUser(
         Guid id,
         CancellationToken cancellationToken)
@@ -68,6 +71,7 @@ public sealed class AdminUsersController(
     }
 
     [HttpPost("{id:guid}/lock")]
+    [EnableRateLimiting(RateLimitPolicies.AdministrativeWrite)]
     public async Task<IActionResult> LockUser(
         Guid id,
         [FromBody] LockUserRequest request,
@@ -92,6 +96,7 @@ public sealed class AdminUsersController(
     }
 
     [HttpPost("{id:guid}/unlock")]
+    [EnableRateLimiting(RateLimitPolicies.AdministrativeWrite)]
     public async Task<IActionResult> UnlockUser(
         Guid id,
         [FromBody] AdministrativeReasonRequest request,
@@ -116,6 +121,7 @@ public sealed class AdminUsersController(
     }
 
     [HttpPost("{id:guid}/revoke-sessions")]
+    [EnableRateLimiting(RateLimitPolicies.AdministrativeWrite)]
     public async Task<IActionResult> RevokeSessions(
         Guid id,
         [FromBody] AdministrativeReasonRequest request,

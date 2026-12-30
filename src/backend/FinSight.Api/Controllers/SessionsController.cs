@@ -2,7 +2,8 @@
 using FinSight.Application.Authentication.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-
+using FinSight.Api.Security;
+using Microsoft.AspNetCore.RateLimiting;
 namespace FinSight.Api.Controllers;
 
 [ApiController]
@@ -16,20 +17,17 @@ public sealed class SessionsController(
     ISessionManagementService sessionManagementService)
     : ControllerBase
 {
-    private const string RefreshCookieName =
-        "__Secure-FinSight.RefreshToken";
 
-    private const string RefreshCookiePath =
-        "/api/auth";
 
     [AllowAnonymous]
     [HttpPost("refresh")]
+    [EnableRateLimiting(RateLimitPolicies.Refresh)]
     public async Task<IActionResult> Refresh(
         CancellationToken cancellationToken)
     {
         // Require a custom header for cookie-based renewal.
         if (!Request.Headers.TryGetValue(
-                "X-FinSight-Request",
+                FinSightCors.RequestHeader,
                 out var requestHeader)
             || requestHeader.Count != 1
             || requestHeader[0] != "refresh")
@@ -44,7 +42,7 @@ public sealed class SessionsController(
         }
 
         Request.Cookies.TryGetValue(
-            RefreshCookieName,
+            AuthenticationCookies.RefreshCookieName,
             out var rawRefreshToken);
 
         var result = await refreshTokenService.RefreshAsync(
@@ -67,11 +65,10 @@ public sealed class SessionsController(
             });
         }
 
-        Response.Cookies.Append(
-            RefreshCookieName,
+        AuthenticationCookies.AppendRefresh(
+            Response,
             result.RefreshToken,
-            CreateRefreshCookieOptions(
-                result.RefreshTokenExpiresAtUtc.Value));
+            result.RefreshTokenExpiresAtUtc.Value);
 
         return Ok(new
         {
@@ -197,26 +194,10 @@ public sealed class SessionsController(
             && sessionId != Guid.Empty;
     }
 
-    private static CookieOptions CreateRefreshCookieOptions(
-        DateTime? expiresAtUtc = null)
-    {
-        return new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = RefreshCookiePath,
-            IsEssential = true,
-            Expires = expiresAtUtc.HasValue
-                ? new DateTimeOffset(expiresAtUtc.Value)
-                : null
-        };
-    }
+
 
     private void DeleteRefreshCookie()
     {
-        Response.Cookies.Delete(
-            RefreshCookieName,
-            CreateRefreshCookieOptions());
+        AuthenticationCookies.DeleteRefresh(Response);
     }
 }

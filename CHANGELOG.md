@@ -11,6 +11,10 @@ Semantic Versioning.
 
 ### Added
 
+- Added secure password change functionality.
+- Added configurable background security maintenance.
+- Added automatic cleanup of expired authentication data.
+
 - ASP.NET Core Identity authentication and user management.
 - Email and password registration and login.
 - Custom password validation and automatic account lockout.
@@ -34,6 +38,15 @@ Semantic Versioning.
 
 ### Security
 
+- Added global and endpoint-specific rate limiting.
+- Added pre-authentication IP-based request protection.
+- Implemented explicit CORS origin allowlists and CSRF controls.
+- Centralized secure authentication cookie configuration.
+- Added security headers and request size restrictions.
+- Added sanitized global exception handling.
+- Implemented session revocation after password changes.
+- Added transactional cleanup of expired sessions and refresh tokens.
+
 - SHA-256 refresh token hash persistence.
 - Database-backed JWT session validation.
 - Secure, HttpOnly, SameSite Strict refresh token cookies.
@@ -48,6 +61,11 @@ Semantic Versioning.
 
 ### Quality
 
+- Added 142 security hardening test cases.
+- Added maintenance concurrency and rollback tests.
+- Added simulated-time background worker tests.
+- Documented security hardening controls and test scenarios.
+
 - 835 automated tests passing.
 - 166 domain unit tests.
 - 236 infrastructure unit tests.
@@ -59,6 +77,10 @@ Semantic Versioning.
 - Manual session management API validation.
 
 ### Known Limitations
+
+- Rate limiting remains instance-local.
+- Automatic security maintenance is disabled by default.
+- Browser security requires frontend end-to-end validation.
 
 - Rate limiting and comprehensive browser security controls
   remain in progress.

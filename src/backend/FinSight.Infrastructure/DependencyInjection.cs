@@ -78,6 +78,10 @@ public static class DependencyInjection
             IAuthenticationService,
             AuthenticationService>();
 
+        services.AddScoped<
+            IPasswordChangeService,
+            PasswordChangeService>();
+
         return services;
     }
 }

@@ -1,8 +1,10 @@
+using FinSight.Infrastructure.Identity.Maintenance;
 using FinSight.Infrastructure;
 using FinSight.Infrastructure.Identity.Configuration;
 using FinSight.Infrastructure.Identity.Initialization;
 using FinSight.Api.Commands;
 using FinSight.Api.Middleware;
+using FinSight.Api.Security;
 
 var isAdminCommand = args.Length > 0
     && string.Equals(
@@ -27,6 +29,33 @@ if (isAdminCommand
 var builder = WebApplication.CreateBuilder(
     isAdminCommand ? Array.Empty<string>() : args);
 
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+
+    options.Limits.MaxRequestBodySize =
+        64 * 1024;
+
+    options.Limits.MaxRequestHeadersTotalSize =
+        32 * 1024;
+
+    options.Limits.MaxRequestLineSize =
+        8 * 1024;
+
+    options.Limits.RequestHeadersTimeout =
+        TimeSpan.FromSeconds(15);
+
+    options.Limits.KeepAliveTimeout =
+        TimeSpan.FromSeconds(60);
+});
+
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(365);
+    options.IncludeSubDomains = false;
+    options.Preload = false;
+});
+
 builder.Services.AddControllers();
 
 builder.Services.AddOpenApi();
@@ -41,6 +70,14 @@ builder.Services.AddFinSightJwtAuthentication(
 
 builder.Services.AddFinSightGoogleAuthentication(
     builder.Configuration);
+
+builder.Services.AddFinSightRateLimiting(
+    builder.Configuration);
+
+builder.Services.AddFinSightCors(
+    builder.Configuration);
+
+builder.Services.AddFinSightSecurityMaintenance(builder.Configuration);
 
 var app = builder.Build();
 
@@ -74,11 +111,29 @@ if (app.Environment.IsDevelopment())
         .AllowAnonymous();
 }
 
+app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseMiddleware<GlobalExceptionMiddleware>();
+
+if (app.Environment.IsProduction())
+{
+    app.UseHsts();
+}
+
 app.UseHttpsRedirection();
 
 app.UseRouting();
 
+app.UseMiddleware<
+    PreAuthenticationRateLimitMiddleware>();
+
+app.UseCors(FinSightCors.PolicyName);
+
+app.UseMiddleware<
+    BrowserRequestSecurityMiddleware>();
+
 app.UseAuthentication();
+
+app.UseRateLimiter();
 
 app.UseMiddleware<
     AdministrativeSecurityAuditMiddleware>();
