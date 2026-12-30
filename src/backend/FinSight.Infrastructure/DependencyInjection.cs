@@ -46,6 +46,14 @@ public static class DependencyInjection
             .AddDefaultTokenProviders()
             .AddPasswordValidator<FinSightPasswordValidator>();
 
+        services.Configure<PasswordHasherOptions>(options =>
+        {
+            options.CompatibilityMode =
+                PasswordHasherCompatibilityMode.IdentityV3;
+
+            options.IterationCount = 210_000;
+        });
+
         services.AddScoped<IdentityInitializer>();
 
         services.AddSingleton<RefreshTokenGenerator>();

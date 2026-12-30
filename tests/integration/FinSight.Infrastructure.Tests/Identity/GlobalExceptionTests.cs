@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FinSight.Api.Middleware;
+using FinSight.Api.Security;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -24,11 +25,22 @@ public sealed class GlobalExceptionTests
 
         builder.WebHost.UseTestServer();
 
+        builder.Configuration[
+            "BrowserSecurity:AllowedOrigins:0"] =
+                "https://localhost:5173";
+
+        builder.Services.AddFinSightCors(
+            builder.Configuration);
+
         var app = builder.Build();
 
         app.UseMiddleware<SecurityHeadersMiddleware>();
 
         app.UseMiddleware<GlobalExceptionMiddleware>();
+
+        app.UseRouting();
+
+        app.UseCors(FinSightCors.PolicyName);
 
         app.MapGet("/success", () => Results.Ok());
 
@@ -202,5 +214,65 @@ public sealed class GlobalExceptionTests
             await client.GetAsync("/success");
 
         Assert.Equal(200, (int)successful.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("https://localhost:5173", true)]
+    [InlineData("https://untrusted.example", false)]
+    [InlineData(null, false)]
+    public async Task ErrorResponse_RespectsCorsPolicy(
+        string? origin,
+        bool expectedCorsHeaders)
+    {
+        await using var app =
+            await CreateApplicationAsync();
+
+        using var client = app.GetTestClient();
+
+        using var request =
+            new HttpRequestMessage(
+                HttpMethod.Get,
+                "/error");
+
+        if (origin is not null)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+
+        using var response =
+            await client.SendAsync(request);
+
+        Assert.Equal(500, (int)response.StatusCode);
+
+        Assert.Equal(
+            expectedCorsHeaders,
+            response.Headers.Contains(
+                "Access-Control-Allow-Origin"));
+
+        Assert.Equal(
+            expectedCorsHeaders,
+            response.Headers.Contains(
+                "Access-Control-Allow-Credentials"));
+
+        if (expectedCorsHeaders)
+        {
+            Assert.Equal(
+                origin,
+                response.Headers.GetValues(
+                    "Access-Control-Allow-Origin").Single());
+
+            Assert.Equal(
+                "true",
+                response.Headers.GetValues(
+                    "Access-Control-Allow-Credentials").Single());
+        }
+
+        var body =
+            await response.Content.ReadAsStringAsync();
+
+        Assert.DoesNotContain(SensitiveMessage, body);
+
+        Assert.True(
+            response.Headers.CacheControl?.NoStore);
     }
 }
